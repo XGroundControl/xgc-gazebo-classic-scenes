@@ -1,0 +1,11 @@
+Gazebo Classic Scenes
+
+The XGC noncommercial license in LICENSE covers the new distribution
+tooling, catalog generator, and the new adapter test fixture and QA helpers
+in xgc2_gazebo_scene/test/scene_adapter_gazebo_integration.py. Existing
+Gazebo scene and sensor sources retain their BSD terms. The rendering
+plugin retains its MIT license.
+
+The world collection includes Clearpath Robotics, Zhefan Xu, OSRF, PX4
+and ETH Zurich assets. The person model is by Marina Kollmitz. See
+LICENSES and the package notices for attribution and license terms.
