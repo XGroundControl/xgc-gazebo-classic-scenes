@@ -1,0 +1,39 @@
+<?xml version="1.0"?>
+<package format="2">
+  <name>xgc2_gazebo_scene</name>
+  <version>0.1.0</version>
+  <description>Native Gazebo Classic simulation service, exact scene geometry and ROS user-data projections.</description>
+
+  <maintainer email="apt@xgroundcontrol.com">XGroundControl Maintainers</maintainer>
+  <license>BSD-3-Clause</license>
+
+  <buildtool_depend>catkin</buildtool_depend>
+
+  <build_depend>gazebo_dev</build_depend>
+  <build_depend>libeigen3-dev</build_depend>
+  <build_export_depend>gazebo_dev</build_export_depend>
+  <depend>geometry_msgs</depend>
+  <depend>gazebo_msgs</depend>
+  <depend>rosgraph_msgs</depend>
+  <depend>roscpp</depend>
+  <depend>std_msgs</depend>
+  <depend>xgc2_geometry_msgs</depend>
+  <build_depend version_gte="0.2.0">libxgc-xrpc-dev</build_depend>
+  <exec_depend version_gte="0.2.0">libxgc-xrpc3</exec_depend>
+  <exec_depend version_gte="0.2.1">python3-xgc-xrpc</exec_depend>
+  <build_depend version_gte="0.2.0">libxgc-chassis-hold-dev</build_depend>
+  <exec_depend version_gte="0.2.0">libxgc-chassis-hold2</exec_depend>
+  <build_depend>libjsoncpp-dev</build_depend>
+  <build_export_depend>libjsoncpp-dev</build_export_depend>
+  <exec_depend>rospy</exec_depend>
+
+  <test_depend>rostest</test_depend>
+  <test_depend>std_srvs</test_depend>
+
+  <export>
+    <gazebo_ros plugin_path="${prefix}/lib" />
+  </export>
+  <build_depend>libxgc-math-scene-dev</build_depend>
+  <build_export_depend>libxgc-math-geometry-dev</build_export_depend>
+  <depend>nlohmann-json3-dev</depend>
+</package>

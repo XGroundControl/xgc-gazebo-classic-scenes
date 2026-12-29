@@ -1,0 +1,198 @@
+{
+  "schema": "xgc.interfaces.v1",
+  "owner": "xgc-gazebo-classic-scenes",
+  "provides": [
+    {
+      "id": "gazebo.chassis",
+      "major": 1,
+      "definition": "xgc2_gazebo_scene/include/xgc2_gazebo_scene/chassis_hold.hpp",
+      "test": ".xgc2/scripts/check_installed_packages.sh",
+      "artifact": "ros-noetic-xgc-gazebo-scene",
+      "cmake_target": "XgcScene::SimulationService",
+      "export_file": "xgc2_gazebo_scene/cmake/XgcSceneTargets.cmake"
+    },
+    {
+      "id": "gazebo.world-extension",
+      "major": 1,
+      "definition": "xgc2_gazebo_scene/include/xgc2_gazebo_scene/native_world_extension.hpp",
+      "test": ".xgc2/scripts/check_installed_packages.sh",
+      "artifact": "ros-noetic-xgc-gazebo-scene",
+      "cmake_target": "XgcScene::SimulationService",
+      "export_file": "xgc2_gazebo_scene/cmake/XgcSceneTargets.cmake"
+    },
+    {
+      "id": "gazebo.ros-master",
+      "major": 1,
+      "definition": "xgc2_gazebo_scene/include/xgc2_gazebo_scene/ros_master_registration.hpp",
+      "test": ".xgc2/scripts/check_installed_packages.sh",
+      "artifact": "ros-noetic-xgc-gazebo-scene",
+      "cmake_target": "XgcScene::RosMaster",
+      "export_file": "xgc2_gazebo_scene/cmake/XgcSceneTargets.cmake"
+    },
+    {
+      "id": "gazebo.world-launch",
+      "major": 1,
+      "definition": "gazebo_sim_worlds/launch/native_world.launch",
+      "test": "gazebo_sim_worlds/test/test_native_world_start.py",
+      "artifact": "ros-noetic-xgc-gazebo-sim-worlds"
+    },
+    {
+      "id": "gazebo.editable-world",
+      "major": 1,
+      "definition": "gazebo_sim_worlds/worlds/scene_editable/scene_editable.world",
+      "test": ".xgc2/scripts/check_installed_packages.sh",
+      "artifact": "ros-noetic-xgc-gazebo-sim-worlds"
+    },
+    {
+      "id": "gazebo.lidar",
+      "major": 1,
+      "definition": "xgc2_simple_lidar/include/xgc2_simple_lidar/scan_projection.hpp",
+      "test": "xgc2_simple_lidar/test/run_standalone_test.sh",
+      "artifact": "ros-noetic-xgc-simple-lidar"
+    }
+  ],
+  "consumes": [
+    {
+      "id": "chassis.headers",
+      "major": 1,
+      "owner": "xgc-chassis-hold",
+      "minimum": "libxgc-chassis-hold-dev",
+      "phases": [
+        "build"
+      ],
+      "surface": "headers",
+      "install": "none",
+      "release": "rebuild",
+      "callsite": "xgc2_gazebo_scene/src/chassis_hold_host.hpp",
+      "test": ".xgc2/scripts/check_installed_packages.sh",
+      "producer_output": "libxgc-chassis-hold-dev",
+      "ci_input": true,
+      "requires": true
+    },
+    {
+      "id": "chassis.shared",
+      "major": 1,
+      "owner": "xgc-chassis-hold",
+      "minimum": "libxgc-chassis-hold2",
+      "phases": [
+        "runtime"
+      ],
+      "surface": "abi",
+      "install": "required",
+      "release": "verify",
+      "callsite": "xgc2_gazebo_scene/src/chassis_hold_host.hpp",
+      "test": ".xgc2/scripts/check_installed_packages.sh"
+    },
+    {
+      "id": "geometry.python",
+      "major": 1,
+      "owner": "xgc-math",
+      "minimum": "python3-xgc-math-geometry",
+      "phases": [
+        "test"
+      ],
+      "surface": "client",
+      "install": "none",
+      "release": "verify",
+      "callsite": "xgc2_gazebo_scene/test/scene_adapter_gazebo_integration.py",
+      "test": "xgc2_gazebo_scene/test/scene_adapter_gazebo_integration.py"
+    },
+    {
+      "id": "math.geometry",
+      "major": 1,
+      "owner": "xgc-math",
+      "minimum": "libxgc-math-geometry-dev",
+      "phases": [
+        "build"
+      ],
+      "surface": "headers",
+      "install": "none",
+      "release": "rebuild",
+      "callsite": "xgc2_gazebo_scene/include/xgc2_gazebo_scene/scene_model.hpp",
+      "test": "xgc2_gazebo_scene/test/convex_mesh_geometry_test.cpp",
+      "producer_output": "libxgc-math-geometry-dev",
+      "ci_input": true,
+      "requires": true
+    },
+    {
+      "id": "math.scene",
+      "major": 1,
+      "owner": "xgc-math",
+      "minimum": "libxgc-math-scene-dev",
+      "phases": [
+        "build"
+      ],
+      "surface": "headers",
+      "install": "none",
+      "release": "rebuild",
+      "callsite": "xgc2_gazebo_scene/src/scene_model.cpp",
+      "test": "xgc2_gazebo_scene/test/scene_adapter_gazebo_integration.py",
+      "producer_output": "libxgc-math-scene-dev",
+      "ci_input": true,
+      "requires": true
+    },
+    {
+      "id": "xrpc.http-headers",
+      "major": 2,
+      "owner": "xgc-xrpc",
+      "minimum": "libxgc-xrpc-dev",
+      "phases": [
+        "build"
+      ],
+      "surface": "headers",
+      "install": "none",
+      "release": "rebuild",
+      "callsite": "xgc2_gazebo_scene/src/simulation_service.cpp",
+      "test": ".xgc2/scripts/check_installed_packages.sh",
+      "producer_output": "libxgc-xrpc-dev",
+      "ci_input": true,
+      "requires": true
+    },
+    {
+      "id": "xrpc.http-shared",
+      "major": 2,
+      "owner": "xgc-xrpc",
+      "minimum": "libxgc-xrpc3",
+      "phases": [
+        "runtime"
+      ],
+      "surface": "abi",
+      "install": "required",
+      "release": "verify",
+      "callsite": "xgc2_gazebo_scene/src/simulation_service.cpp",
+      "test": ".xgc2/scripts/check_installed_packages.sh"
+    },
+    {
+      "id": "xrpc.python",
+      "major": 1,
+      "owner": "xgc-xrpc",
+      "minimum": "python3-xgc-xrpc",
+      "phases": [
+        "runtime"
+      ],
+      "surface": "client",
+      "install": "required",
+      "release": "verify",
+      "callsite": "gazebo_sim_worlds/scripts/native_obstacle.py",
+      "test": "xgc2_gazebo_scene/test/test_placement.py"
+    },
+    {
+      "id": "ros1.geometry.noetic",
+      "major": 1,
+      "owner": "xgc-ros-msgs",
+      "minimum": "ros-noetic-xgc-geometry-msgs",
+      "phases": [
+        "build",
+        "schema"
+      ],
+      "surface": "schema",
+      "install": "none",
+      "release": "rebuild",
+      "callsite": "xgc2_gazebo_scene/include/xgc2_gazebo_scene/scene_model.hpp",
+      "test": ".xgc2/scripts/check_installed_packages.sh",
+      "producer_output": "ros-noetic-xgc-geometry-msgs",
+      "ci_input": true,
+      "requires": true
+    }
+  ]
+}

@@ -1,0 +1,348 @@
+#include "chassis_hold_host.hpp"
+#include <boost/thread/recursive_mutex.hpp>
+#include <chrono>
+#include <cmath>
+#include <gazebo/physics/Model.hh>
+#include <gazebo/physics/PhysicsEngine.hh>
+#include <gazebo/physics/World.hh>
+#include <stdexcept>
+#include <utility>
+
+namespace xgc2_gazebo_scene {
+namespace detail {
+namespace {
+// The world's own HOLD host, found by the model plugins of that world.
+std::mutex hosts_mutex;
+std::map<const gazebo::physics::World*, std::weak_ptr<ChassisHoldHost>> hosts;
+
+constexpr std::chrono::milliseconds kPausedTick{10};
+// Feedback is read at most this often: the domain needs samples no further apart than its 300 ms dwell.
+constexpr std::int64_t kFeedbackIntervalNs = 5000000;
+constexpr std::size_t kMaxIds = 256;
+constexpr std::size_t kMaxBodyBytes = 65536;
+
+xgc::chassis_hold::DomainOptions DomainOptions(const std::string& instance_id, std::function<void()> wake) {
+    xgc::chassis_hold::DomainOptions options;
+    options.instance_id = instance_id;
+    options.clock = MonotonicNs;
+    options.wake = std::move(wake);
+    return options;
+}
+
+xgc::chassis_hold::ServiceOptions ServiceOptions() {
+    xgc::chassis_hold::ServiceOptions options;
+    options.max_ids = kMaxIds;
+    options.max_body_bytes = kMaxBodyBytes;
+    return options;
+}
+} // namespace
+
+// Zero output of the domain: the zero writers of the bound models. The tick calls it with the physics update
+// lock held and collects the robots it wrote, to read their feedback afterwards.
+class ChassisHoldHost::Sink final : public xgc::chassis_hold::ZeroSink {
+  public:
+    explicit Sink(ChassisHoldHost& host) : host_(host) {}
+    bool write_zero(const std::string& id, std::string& error) override {
+        const auto seat = host_.Find(id);
+        if (!seat) {
+            error = "no model is bound to the robot";
+            return false;
+        }
+        std::lock_guard<std::mutex> lock(seat->mutex);
+        if (seat->closed) {
+            error = "the model is gone";
+            return false;
+        }
+        seat->output.zero();
+        written.push_back(seat);
+        return true;
+    }
+    std::vector<std::shared_ptr<ChassisSeat>> written;
+
+  private:
+    ChassisHoldHost& host_;
+};
+
+std::shared_ptr<ChassisHoldHost> ChassisHoldHost::Create(const gazebo::physics::WorldPtr& world,
+                                                         const std::string& instance_id,
+                                                         std::function<void()> on_enrolled) {
+    std::shared_ptr<ChassisHoldHost> host(new ChassisHoldHost(world, instance_id, std::move(on_enrolled)));
+    std::lock_guard<std::mutex> lock(hosts_mutex);
+    auto& slot = hosts[world.get()];
+    if (slot.lock())
+        throw std::runtime_error("world already has a chassis HOLD host");
+    slot = host;
+    return host;
+}
+
+std::shared_ptr<ChassisHoldHost> ChassisHoldHost::Of(const gazebo::physics::World* world) {
+    std::lock_guard<std::mutex> lock(hosts_mutex);
+    const auto found = hosts.find(world);
+    return found == hosts.end() ? nullptr : found->second.lock();
+}
+
+ChassisHoldHost::ChassisHoldHost(const gazebo::physics::WorldPtr& world, const std::string& instance_id,
+                                 std::function<void()> on_enrolled)
+    : world_(world), domain_(DomainOptions(instance_id,
+                                           [this] {
+                                               Wake();
+                                           })),
+      service_(std::make_unique<xgc::chassis_hold::Service>(domain_, ServiceOptions())),
+      http_(std::make_unique<xgc::chassis_hold::HttpAdapter>(*service_)), sink_(std::make_unique<Sink>(*this)),
+      on_enrolled_(std::move(on_enrolled)) {}
+
+ChassisHoldHost::~ChassisHoldHost() {
+    Stop();
+}
+
+void ChassisHoldHost::Start() {
+    {
+        std::lock_guard<std::mutex> lock(seats_mutex_);
+        accepting_ = true;
+    }
+    thread_ = std::thread([this] {
+        Run();
+    });
+}
+
+void ChassisHoldHost::Stop() {
+    {
+        std::lock_guard<std::mutex> lock(enrollment_mutex_);
+        on_enrolled_ = {};
+    }
+    {
+        std::lock_guard<std::mutex> lock(hosts_mutex);
+        for (auto it = hosts.begin(); it != hosts.end();) {
+            if (it->second.expired() || it->second.lock().get() == this)
+                it = hosts.erase(it);
+            else
+                ++it;
+        }
+    }
+    {
+        std::lock_guard<std::mutex> lock(seats_mutex_);
+        accepting_ = false;
+    }
+    {
+        std::lock_guard<std::mutex> lock(wake_mutex_);
+        stopping_ = true;
+    }
+    wake_cv_.notify_all();
+    if (thread_.joinable())
+        thread_.join();
+    // Pending engages are answered with the state reached so far.
+    http_.reset();
+    service_.reset();
+}
+
+void ChassisHoldHost::Wake() {
+    {
+        std::lock_guard<std::mutex> lock(wake_mutex_);
+        wake_ = true;
+    }
+    wake_cv_.notify_one();
+}
+
+// The domain's state machines require one tick thread. It also runs while the world is paused, and the
+// domain wakes it whenever an operation needs a tick.
+void ChassisHoldHost::Run() {
+    if (const auto world = world_.lock())
+        world->Physics()->InitForThread();
+    std::unique_lock<std::mutex> lock(wake_mutex_);
+    while (!stopping_) {
+        wake_cv_.wait_for(lock, kPausedTick, [this] {
+            return stopping_ || wake_;
+        });
+        if (stopping_)
+            break;
+        wake_ = false;
+        lock.unlock();
+        if (const auto world = world_.lock(); world && world->Running())
+            Tick();
+        lock.lock();
+    }
+}
+
+void ChassisHoldHost::Tick() {
+    const auto world = world_.lock();
+    if (!world)
+        return;
+    // Zero writes and feedback reads touch the physics objects: they never overlap a physics step.
+    boost::recursive_mutex::scoped_lock physics(*world->Physics()->GetPhysicsUpdateMutex());
+    sink_->written.clear();
+    domain_.tick(*sink_);
+    if (!sink_->written.empty())
+        Feedback();
+    sink_->written.clear();
+}
+
+// The feedback of the robots that were just zeroed, so the sample is never older than the zero.
+void ChassisHoldHost::Feedback() {
+    const auto now = domain_.now();
+    if (now - last_feedback_ < kFeedbackIntervalNs)
+        return;
+    last_feedback_ = now;
+    for (const auto& seat : sink_->written) {
+        std::lock_guard<std::mutex> lock(seat->mutex);
+        if (seat->closed || !seat->output.speed)
+            continue;
+        double linear = 0, angular = 0;
+        try {
+            seat->output.speed(linear, angular);
+        } catch (...) {
+            continue;
+        }
+        domain_.observe(seat->id, linear, angular, now);
+    }
+}
+
+std::shared_ptr<ChassisSeat> ChassisHoldHost::Find(const std::string& id) const {
+    std::lock_guard<std::mutex> lock(seats_mutex_);
+    const auto found = seats_.find(id);
+    return found == seats_.end() ? nullptr : found->second.lock();
+}
+
+std::shared_ptr<ChassisSeat> ChassisHoldHost::Reserve(const std::string& id, ChassisOutput output) {
+    if (!xgc::chassis_hold::valid_robot_id(id))
+        throw std::runtime_error("chassis robot ID must be 1-128 characters of [A-Za-z0-9._:-]");
+    if (!output.zero)
+        throw std::invalid_argument("chassis output requires a zero writer");
+    auto seat = std::make_shared<ChassisSeat>();
+    seat->id = id;
+    seat->host = shared_from_this();
+    seat->output = std::move(output);
+    std::lock_guard<std::mutex> lock(seats_mutex_);
+    if (!accepting_)
+        throw std::runtime_error("the chassis HOLD host of the world is not running");
+    auto& slot = seats_[id];
+    if (slot.lock())
+        throw std::runtime_error("chassis robot is already bound to a model");
+    slot = seat;
+    return seat;
+}
+
+std::shared_ptr<CommandQueue> ChassisHoldHost::Queue() {
+    std::lock_guard<std::mutex> lock(seats_mutex_);
+    if (!queue_)
+        queue_ = std::make_shared<CommandQueue>();
+    return queue_;
+}
+
+void ChassisHoldHost::Enroll(ChassisSeat& seat) {
+    {
+        std::lock_guard<std::mutex> lock(seat.mutex);
+        if (seat.closed)
+            throw std::runtime_error("chassis seat is closed");
+        try {
+            if (!domain_.add(seat.id, static_cast<bool>(seat.output.speed)))
+                throw std::runtime_error("chassis robot is already in the HOLD roster");
+        } catch (const std::length_error&) {
+            throw std::runtime_error("the HOLD roster of the world is full");
+        }
+    }
+    std::lock_guard<std::mutex> lock(enrollment_mutex_);
+    if (on_enrolled_)
+        on_enrolled_();
+}
+
+void ChassisHoldHost::Close(ChassisSeat& seat, bool write_zero) noexcept {
+    {
+        std::lock_guard<std::mutex> lock(seat.mutex);
+        if (seat.closed)
+            return;
+        if (write_zero && seat.output.zero) {
+            try {
+                seat.output.zero();
+            } catch (...) {
+            }
+        }
+        seat.closed = true;
+        seat.output = {};
+    }
+    // The HOLD state of the id is kept: the next model with this id inherits it.
+    domain_.remove(seat.id);
+    std::lock_guard<std::mutex> lock(seats_mutex_);
+    const auto found = seats_.find(seat.id);
+    if (found != seats_.end() && found->second.lock().get() == &seat)
+        seats_.erase(found);
+}
+
+bool ChassisHoldHost::Bound(const std::string& id) const {
+    return domain_.state({id}).unknown.empty();
+}
+
+void ChassisHoldHost::Retire(const std::string& id) {
+    if (const auto seat = Find(id))
+        Close(*seat, true);
+}
+
+bool ChassisHoldHost::ZeroOutput(const std::string& id) {
+    const auto seat = Find(id);
+    if (!seat)
+        return true; // not a chassis model: nothing to zero
+    std::lock_guard<std::mutex> lock(seat->mutex);
+    if (seat->closed)
+        return true;
+    try {
+        seat->output.zero();
+        return true;
+    } catch (...) {
+        return false;
+    }
+}
+} // namespace detail
+
+std::function<void(double&, double&)> BodySpeed(gazebo::physics::Model* model) {
+    return [model](double& linear, double& angular) {
+        const auto velocity = model->WorldLinearVel(), rate = model->WorldAngularVel();
+        linear = std::hypot(velocity.X(), velocity.Y());
+        angular = std::abs(rate.Z());
+    };
+}
+
+ChassisHold::ChassisHold(const gazebo::physics::WorldPtr& world, const std::string& robot_id, ChassisOutput output) {
+    if (!world)
+        throw std::invalid_argument("chassis HOLD requires a world");
+    const auto host = detail::ChassisHoldHost::Of(world.get());
+    if (!host)
+        throw std::runtime_error("world does not host chassis HOLD");
+    seat_ = host->Reserve(robot_id, std::move(output));
+}
+
+ChassisHold::~ChassisHold() {
+    Close();
+}
+
+ros::CallbackQueueInterface* ChassisHold::CommandQueue() const {
+    // The dispatcher of the world starts with its first user; a model without ROS commands needs none.
+    if (!seat_->queue)
+        seat_->queue = seat_->host->Queue();
+    return seat_->queue->Interface();
+}
+
+void ChassisHold::Ready() {
+    seat_->host->Enroll(*seat_);
+}
+
+void ChassisHold::Close() noexcept {
+    if (seat_)
+        seat_->host->Close(*seat_, false);
+}
+
+std::mutex& ChassisHold::Mutex() const {
+    return seat_->mutex;
+}
+
+bool ChassisHold::Closed() const {
+    return seat_->closed;
+}
+
+bool ChassisHold::Admitted() const {
+    return seat_->host->domain().admit(seat_->id, detail::CommandQueue::ReceiptTime());
+}
+
+bool ChassisHold::Held() const {
+    auto& domain = seat_->host->domain();
+    return !domain.admit(seat_->id, domain.now());
+}
+} // namespace xgc2_gazebo_scene

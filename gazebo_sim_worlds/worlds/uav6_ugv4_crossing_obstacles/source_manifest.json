@@ -1,0 +1,159 @@
+{
+  "schema": "xgc2.gazebo.formation_scene.v1",
+  "scene": "uav6_ugv4_crossing_obstacles",
+  "description": "Gazebo obstacle field for uav6 ugv4 crossing obstacles.",
+  "source": {
+    "world_frame_id": "map",
+    "obstacles": "uav6_ugv4_crossing_obstacles/obstacles.yaml",
+    "polytope_library": "polytope_library.yaml"
+  },
+  "gazebo_frame_id": "world",
+  "templates": {},
+  "motion": {
+    "mode": "constant_twist",
+    "job_kind": "simulation.gazebo-configure-obstacle-motion",
+    "note": "Apply the listed linear velocities at runtime. The initial pose includes the configured spawn lead."
+  },
+  "obstacles": [
+    {
+      "id": 20,
+      "name": "flank_ball",
+      "type": "sphere",
+      "scale": [
+        0.45,
+        0.45,
+        0.45
+      ],
+      "position": [
+        -4.472022,
+        -0.092223,
+        3.000002
+      ],
+      "orientation_xyzw": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "motion": {
+        "mode": "constant_twist",
+        "linear_velocity": [
+          0.0,
+          0.3,
+          0.0
+        ],
+        "angular_velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "spawn_lead_seconds": 0.0
+      }
+    },
+    {
+      "id": 21,
+      "name": "flank_cylinder",
+      "type": "cylinder",
+      "scale": [
+        0.42,
+        0.42,
+        1.4
+      ],
+      "position": [
+        -0.572289,
+        4.569584,
+        3.000002
+      ],
+      "orientation_xyzw": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "motion": {
+        "mode": "constant_twist",
+        "linear_velocity": [
+          0.1,
+          -0.3,
+          0.0
+        ],
+        "angular_velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "spawn_lead_seconds": 0.0
+      }
+    },
+    {
+      "id": 22,
+      "name": "ground_roller",
+      "type": "cylinder",
+      "scale": [
+        1.6,
+        1.6,
+        0.6
+      ],
+      "position": [
+        0.085125,
+        3.673977,
+        0.24
+      ],
+      "orientation_xyzw": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "motion": {
+        "mode": "constant_twist",
+        "linear_velocity": [
+          0.0,
+          -0.3,
+          0.0
+        ],
+        "angular_velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "spawn_lead_seconds": 0.0
+      }
+    },
+    {
+      "id": 23,
+      "name": "climb_intruder",
+      "type": "cube",
+      "scale": [
+        0.7,
+        0.7,
+        0.7
+      ],
+      "position": [
+        10.590142,
+        2.772683,
+        1.115
+      ],
+      "orientation_xyzw": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "motion": {
+        "mode": "constant_twist",
+        "linear_velocity": [
+          0.0,
+          0.0,
+          0.0432
+        ],
+        "angular_velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "spawn_lead_seconds": 0.0
+      }
+    }
+  ]
+}

@@ -1,0 +1,97 @@
+schema: xgc2.product.v1
+id: xgc-gazebo-classic-scenes
+name: Gazebo Classic Scenes
+version: 1.5.0-16
+kind: ros1-apt
+summary: Explicit Gazebo Classic worlds, native simulation-v1 service, ROS user data, simple lidar and rendering.
+ros:
+  distro: noetic
+  packages:
+  - gazebo_sim_worlds
+  - xgc2_gazebo_scene
+  - xgc2_simple_lidar
+  - xgc2_gazebo_rendering
+apt:
+  depends:
+  - python3
+  - python3-xgc-xrpc (>= 0.2.1-9~focal)
+  - ros-noetic-roslaunch
+  - libgazebo11
+  - ros-noetic-gazebo-msgs
+  - ros-noetic-gazebo-ros
+  - ros-noetic-geometry-msgs
+  - ros-noetic-rosconsole
+  - ros-noetic-roscpp
+  - ros-noetic-roscpp-serialization
+  - ros-noetic-rospy
+  - ros-noetic-rostime
+  - ros-noetic-rosgraph-msgs
+  - libxgc-xrpc3 (>= 0.2.1-9~focal)
+  - libxgc-chassis-hold2 (>= 0.2.0-6~focal)
+  - ros-noetic-sensor-msgs
+  - ros-noetic-std-msgs
+  - ros-noetic-xacro
+  - ros-noetic-xgc-geometry-msgs (>= 2.0.0-4)
+  distribution: focal
+  install:
+  - ros-noetic-xgc-gazebo-sim-worlds
+  - ros-noetic-xgc-gazebo-scene
+  - ros-noetic-xgc-simple-lidar
+  - ros-noetic-xgc-gazebo-rendering
+  packages:
+  - ros-noetic-xgc-gazebo-sim-worlds
+  - ros-noetic-xgc-gazebo-scene
+  - ros-noetic-xgc-simple-lidar
+  - ros-noetic-xgc-gazebo-rendering
+usage:
+  install: sudo apt install ros-noetic-xgc-gazebo-sim-worlds ros-noetic-xgc-gazebo-scene ros-noetic-xgc-simple-lidar ros-noetic-xgc-gazebo-rendering
+  notes: Use the installed catalog with Gazebo Classic 11 and ROS Noetic. The scene plugin owns the native world service.
+  smoke_test: .xgc2/scripts/check_installed_packages.sh
+ownership:
+  paths:
+  - /usr/share/xgc2/process-definitions/gazebo-client.json
+  - /usr/share/xgc2/process-definitions/gazebo-server.json
+  - /usr/share/xgc2/process-definitions/gazebo-server-hybrid.json
+  - /opt/ros/noetic/share/gazebo_sim_worlds
+  - /opt/ros/noetic/share/xgc2_gazebo_scene
+  - /opt/ros/noetic/share/xgc2_simple_lidar
+  - /opt/ros/noetic/include/xgc2_gazebo_scene
+  - /opt/ros/noetic/include/xgc2_simple_lidar
+  - /opt/ros/noetic/lib/libobstaclePathPlugin.so
+  - /opt/ros/noetic/lib/libxgc2_gazebo_scene_geometry.so
+  - /opt/ros/noetic/lib/libxgc2_gazebo_scene_motion.so
+  - /opt/ros/noetic/lib/libxgc2_gazebo_scene_system.so
+  - /opt/ros/noetic/lib/libxgc2_scene_model.so
+  - /opt/ros/noetic/lib/libxgc2_gazebo_rendering.so
+  - /opt/ros/noetic/share/xgc2_gazebo_rendering
+  - /opt/ros/noetic/lib/libxgc2_simulation_service.so
+  - /opt/ros/noetic/lib/libxgc2_simulation_world.so
+  - /opt/ros/noetic/lib/libxgc2_simulation_entity_ack.so
+  - /opt/ros/noetic/lib/libxgc2_simulation_sensor_ack.so
+  - /opt/ros/noetic/lib/libxgc2_simulation_ros_data.so
+  - /opt/ros/noetic/lib/libxgc2_simulation_ros_master.so
+  - /opt/ros/noetic/lib/gazebo_sim_worlds
+  - /opt/ros/noetic/lib/libxgc2_simple_lidar.so
+  - /opt/ros/noetic/lib/libxgc2_simple_lidar_cpu.so
+  - /opt/ros/noetic/lib/xgc2_simple_lidar
+  - /opt/ros/noetic/lib/python3/dist-packages/xgc2_simple_lidar
+  - /opt/ros/noetic/lib/python3/dist-packages/xgc2_gazebo_scene
+  - /opt/ros/noetic/lib/python3/dist-packages/xgc2_gazebo_scene/placement.py
+  - /opt/ros/noetic/lib/pkgconfig/xgc2_gazebo_scene.pc
+  - /opt/ros/noetic/lib/pkgconfig/xgc2_simple_lidar.pc
+  - /opt/ros/noetic/lib/xgc2_gazebo_scene/spawn_robot_model
+release:
+  ref: main
+  apt_versions:
+    focal: 1.5.0-16
+  dependency_policy:
+    xgc-chassis-hold: rebuild
+    xgc-math: rebuild
+    xgc-ros-msgs: rebuild
+    xgc-xrpc: rebuild
+  repository: XGroundControl/xgc-gazebo-classic-scenes
+  requires:
+  - xgc-chassis-hold
+  - xgc-xrpc
+  - xgc-math
+  - xgc-ros-msgs
